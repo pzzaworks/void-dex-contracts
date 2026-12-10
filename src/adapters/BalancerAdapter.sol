@@ -37,9 +37,19 @@ interface IBalancerVault {
         uint256 deadline
     ) external returns (uint256);
 
+    struct BatchSwapStep {
+        bytes32 poolId;
+        uint256 assetInIndex;
+        uint256 assetOutIndex;
+        uint256 amount;
+        bytes userData;
+    }
+
+    /// @dev Not view, but it simulates the swap in a reverted self-call, so no state persists.
+    ///      Returns Vault asset deltas: positive is sent to the Vault, negative is paid out.
     function queryBatchSwap(
         uint8 kind,
-        SingleSwap[] memory swaps,
+        BatchSwapStep[] memory swaps,
         address[] memory assets,
         FundManagement memory funds
     ) external returns (int256[] memory);
@@ -139,7 +149,7 @@ contract BalancerAdapter is IDexAdapter, Ownable {
         address tokenIn,
         address tokenOut,
         uint256 amountIn
-    ) external view override returns (uint256 amountOut, bytes memory extraData) {
+    ) external override returns (uint256 amountOut, bytes memory extraData) {
         if (address(vault) == address(0)) return (0, "");
 
         bytes32 pairKey = keccak256(abi.encodePacked(tokenIn, tokenOut));
@@ -147,12 +157,37 @@ contract BalancerAdapter is IDexAdapter, Ownable {
 
         if (poolId == bytes32(0)) return (0, "");
 
-        // Balancer quote requires queryBatchSwap which is not view
-        // Return estimated output based on pool (simplified)
-        // In production, use off-chain query or multicall
+        // Simulate the same GIVEN_IN swap that `swap` executes
+        IBalancerVault.BatchSwapStep[] memory steps = new IBalancerVault.BatchSwapStep[](1);
+        steps[0] = IBalancerVault.BatchSwapStep({
+            poolId: poolId,
+            assetInIndex: 0,
+            assetOutIndex: 1,
+            amount: amountIn,
+            userData: ""
+        });
 
-        extraData = abi.encode(poolId);
-        amountOut = amountIn; // Placeholder - implement proper quote
+        address[] memory assets = new address[](2);
+        assets[0] = tokenIn;
+        assets[1] = tokenOut;
+
+        IBalancerVault.FundManagement memory funds = IBalancerVault.FundManagement({
+            sender: address(this),
+            fromInternalBalance: false,
+            recipient: payable(address(this)),
+            toInternalBalance: false
+        });
+
+        try vault.queryBatchSwap(uint8(IBalancerVault.SwapKind.GIVEN_IN), steps, assets, funds) returns (
+            int256[] memory deltas
+        ) {
+            // The output asset delta is negative (paid out by the Vault)
+            if (deltas.length != 2 || deltas[1] >= 0) return (0, "");
+            amountOut = uint256(-deltas[1]);
+            extraData = abi.encode(poolId);
+        } catch {
+            return (0, "");
+        }
     }
 
     /// @inheritdoc IDexAdapter
@@ -174,15 +209,7 @@ contract BalancerAdapter is IDexAdapter, Ownable {
         address tokenB,
         bytes32 poolId
     ) external onlyOwner {
-        if (poolId == bytes32(0)) revert InvalidPool();
-
-        bytes32 keyAB = keccak256(abi.encodePacked(tokenA, tokenB));
-        bytes32 keyBA = keccak256(abi.encodePacked(tokenB, tokenA));
-
-        poolIds[keyAB] = poolId;
-        poolIds[keyBA] = poolId;
-
-        emit PoolRegistered(poolId, tokenA, tokenB);
+        _registerPool(tokenA, tokenB, poolId);
     }
 
     /// @notice Batch register pools
@@ -195,7 +222,7 @@ contract BalancerAdapter is IDexAdapter, Ownable {
         require(tokenAs.length == poolIdsArray.length, "Length mismatch");
 
         for (uint256 i = 0; i < tokenAs.length; i++) {
-            this.registerPool(tokenAs[i], tokenBs[i], poolIdsArray[i]);
+            _registerPool(tokenAs[i], tokenBs[i], poolIdsArray[i]);
         }
     }
 
@@ -220,5 +247,21 @@ contract BalancerAdapter is IDexAdapter, Ownable {
         } else {
             IERC20(token).safeTransfer(to, amount);
         }
+    }
+
+    // ============ Internal Functions ============
+
+    /// @notice Store a pool for both swap directions, shared by registerPool and batchRegisterPools
+    /// @dev Internal so batch registration keeps the owner as msg.sender
+    function _registerPool(address tokenA, address tokenB, bytes32 poolId) internal {
+        if (poolId == bytes32(0)) revert InvalidPool();
+
+        bytes32 keyAB = keccak256(abi.encodePacked(tokenA, tokenB));
+        bytes32 keyBA = keccak256(abi.encodePacked(tokenB, tokenA));
+
+        poolIds[keyAB] = poolId;
+        poolIds[keyBA] = poolId;
+
+        emit PoolRegistered(poolId, tokenA, tokenB);
     }
 }

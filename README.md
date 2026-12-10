@@ -15,8 +15,10 @@ Smart contracts for VoidDex DEX aggregator. Includes the VoidDexRouter and DEX a
 curl -L https://foundry.paradigm.xyz | bash
 foundryup
 
-# Install dependencies
-forge install
+# Clone with dependencies (forge-std and OpenZeppelin are git submodules pinned in foundry.lock)
+git clone --recursive https://github.com/pzzaworks/void-dex-contracts
+# or, in an existing clone
+git submodule update --init --recursive
 
 # Build
 forge build
@@ -53,6 +55,31 @@ forge script script/Deploy.s.sol --rpc-url $RPC_URL --broadcast
 # Verify on Etherscan
 forge verify-contract $CONTRACT_ADDRESS VoidDexRouter --chain sepolia
 ```
+
+## Deployments
+
+VoidDex is deployed on the **Sepolia testnet only**. `script/Deploy.s.sol` also has configs for Ethereum (1), Polygon (137) and Arbitrum (42161), but nothing has been deployed there. There is no public hosted app; see [void-dex-app](https://github.com/pzzaworks/void-dex-app).
+
+### Current (Sepolia, chain ID 11155111)
+
+Deployed 2026-01-02 with `script/UpgradeAll.s.sol`. These are the addresses the app and API use: `VOIDDEX_ROUTER` in [void-dex-app `src/constants/contracts.ts`](https://github.com/pzzaworks/void-dex-app/blob/main/src/constants/contracts.ts) and void-dex-api `src/constants/dex-contracts.ts`.
+
+| Network | Chain ID | Contract | Address |
+|---------|----------|----------|---------|
+| Sepolia | 11155111 | VoidDexRouter | [`0x5A175fFF5B27a1f98b29c6EbB0f1Aac0181fF456`](https://sepolia.etherscan.io/address/0x5A175fFF5B27a1f98b29c6EbB0f1Aac0181fF456) |
+| Sepolia | 11155111 | UniswapV3Adapter (`uniswap_v3`) | [`0x46d768aA13A86d746611676035287a0E1a0e15e8`](https://sepolia.etherscan.io/address/0x46d768aA13A86d746611676035287a0E1a0e15e8) |
+
+The router was deployed with WETH `0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14`, and the adapter points at Uniswap V3 SwapRouter `0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E` and QuoterV2 `0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3` (`script/UpgradeAll.s.sol`).
+
+### Superseded (Sepolia)
+
+Older deployments, kept for reference only. Do not use them. The scripts now target the current deployment.
+
+| Contract | Address | Previously referenced in (commit `05012ab`) |
+|----------|---------|---------------|
+| VoidDexRouter | [`0x952478432E42BfBddf2A21E765758Cc9D30a7bA5`](https://sepolia.etherscan.io/address/0x952478432E42BfBddf2A21E765758Cc9D30a7bA5) | `script/UpgradeAdapter.s.sol` |
+| UniswapV3Adapter | [`0x9d1bE60a7bCCc0c6883D05D280bDC0F879961324`](https://sepolia.etherscan.io/address/0x9d1bE60a7bCCc0c6883D05D280bDC0F879961324) | `script/AddTokens.s.sol` |
+| VoidDexRouter | [`0xD4949Be390c68658D9Dc85b8F37faED53fa39Ae4`](https://sepolia.etherscan.io/address/0xD4949Be390c68658D9Dc85b8F37faED53fa39Ae4) | `script/TestSwap.s.sol` |
 
 ## Documentation
 

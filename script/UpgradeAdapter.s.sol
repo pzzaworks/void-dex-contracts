@@ -12,7 +12,7 @@ contract UpgradeAdapter is Script {
     bytes32 public constant UNISWAP_V3_ID = keccak256("uniswap_v3");
 
     // Sepolia addresses
-    address constant ROUTER = 0x952478432E42BfBddf2A21E765758Cc9D30a7bA5;
+    address constant ROUTER = 0x5A175fFF5B27a1f98b29c6EbB0f1Aac0181fF456;
     address constant UNISWAP_ROUTER = 0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E;
     address constant UNISWAP_QUOTER = 0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3;
     address constant WETH = 0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14;

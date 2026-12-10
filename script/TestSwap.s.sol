@@ -43,7 +43,7 @@ interface IVoidDexRouter {
 /// @notice Test script for VoidDexRouter swap on Sepolia
 contract TestSwap is Script {
     // Sepolia addresses
-    address constant VOID_DEX_ROUTER = 0xD4949Be390c68658D9Dc85b8F37faED53fa39Ae4;
+    address constant VOID_DEX_ROUTER = 0x5A175fFF5B27a1f98b29c6EbB0f1Aac0181fF456;
     address constant WETH = 0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14;
     address constant USDC = 0x94a9D9AC8a22534E3FaCa9F4e7F2E2cf85d5E4C8; // Aave USDC on Sepolia
     address constant DAI = 0xFF34B3d4Aee8ddCd6F9AFFFB6Fe49bD371b8a357;  // Aave DAI on Sepolia

@@ -132,6 +132,54 @@ contract CurveAdapter is IDexAdapter, Ownable {
         int128 indexA,
         int128 indexB
     ) external onlyOwner {
+        _registerPool(tokenA, tokenB, pool, indexA, indexB);
+    }
+
+    /// @notice Batch register pools
+    function batchRegisterPools(
+        address[] calldata tokenAs,
+        address[] calldata tokenBs,
+        address[] calldata poolAddrs,
+        int128[] calldata indexAs,
+        int128[] calldata indexBs
+    ) external onlyOwner {
+        require(tokenAs.length == tokenBs.length, "Length mismatch");
+        require(tokenAs.length == poolAddrs.length, "Length mismatch");
+        require(tokenAs.length == indexAs.length, "Length mismatch");
+        require(tokenAs.length == indexBs.length, "Length mismatch");
+
+        for (uint256 i = 0; i < tokenAs.length; i++) {
+            _registerPool(tokenAs[i], tokenBs[i], poolAddrs[i], indexAs[i], indexBs[i]);
+        }
+    }
+
+    /// @notice Set token support
+    function setTokenSupport(address token, bool supported) external onlyOwner {
+        supportedTokens[token] = supported;
+        emit TokenSupportUpdated(token, supported);
+    }
+
+    /// @notice Emergency withdraw (supports both ETH and ERC20)
+    function emergencyWithdraw(address token, address to, uint256 amount) external onlyOwner {
+        if (token == address(0)) {
+            (bool sent,) = to.call{value: amount}("");
+            require(sent, "ETH transfer failed");
+        } else {
+            IERC20(token).safeTransfer(to, amount);
+        }
+    }
+
+    // ============ Internal Functions ============
+
+    /// @notice Store a pool for both swap directions, shared by registerPool and batchRegisterPools
+    /// @dev Internal so batch registration keeps the owner as msg.sender
+    function _registerPool(
+        address tokenA,
+        address tokenB,
+        address pool,
+        int128 indexA,
+        int128 indexB
+    ) internal {
         if (pool == address(0)) revert InvalidPool();
 
         bytes32 keyAB = keccak256(abi.encodePacked(tokenA, tokenB));
@@ -153,39 +201,5 @@ contract CurveAdapter is IDexAdapter, Ownable {
         });
 
         emit PoolRegistered(pool, tokenA, tokenB);
-    }
-
-    /// @notice Batch register pools
-    function batchRegisterPools(
-        address[] calldata tokenAs,
-        address[] calldata tokenBs,
-        address[] calldata poolAddrs,
-        int128[] calldata indexAs,
-        int128[] calldata indexBs
-    ) external onlyOwner {
-        require(tokenAs.length == tokenBs.length, "Length mismatch");
-        require(tokenAs.length == poolAddrs.length, "Length mismatch");
-        require(tokenAs.length == indexAs.length, "Length mismatch");
-        require(tokenAs.length == indexBs.length, "Length mismatch");
-
-        for (uint256 i = 0; i < tokenAs.length; i++) {
-            this.registerPool(tokenAs[i], tokenBs[i], poolAddrs[i], indexAs[i], indexBs[i]);
-        }
-    }
-
-    /// @notice Set token support
-    function setTokenSupport(address token, bool supported) external onlyOwner {
-        supportedTokens[token] = supported;
-        emit TokenSupportUpdated(token, supported);
-    }
-
-    /// @notice Emergency withdraw (supports both ETH and ERC20)
-    function emergencyWithdraw(address token, address to, uint256 amount) external onlyOwner {
-        if (token == address(0)) {
-            (bool sent,) = to.call{value: amount}("");
-            require(sent, "ETH transfer failed");
-        } else {
-            IERC20(token).safeTransfer(to, amount);
-        }
     }
 }

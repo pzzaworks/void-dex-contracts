@@ -28,9 +28,8 @@ docs/
 lcov.info
 coverage/
 
-# Dependencies
+# Dependencies (lib/ holds git submodules pinned in foundry.lock and must stay tracked)
 node_modules/
-lib/
 
 # IDE
 .vscode/

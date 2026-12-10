@@ -8,7 +8,7 @@ import {UniswapV3Adapter} from "../src/adapters/UniswapV3Adapter.sol";
 /// @notice Script to add missing tokens to UniswapV3Adapter whitelist
 contract AddTokens is Script {
     // Sepolia UniswapV3Adapter address - from API dex-contracts.ts
-    address constant UNISWAP_V3_ADAPTER = 0x9d1bE60a7bCCc0c6883D05D280bDC0F879961324;
+    address constant UNISWAP_V3_ADAPTER = 0x46d768aA13A86d746611676035287a0E1a0e15e8;
 
     function run() external {
         uint256 deployerPrivateKey = vm.envUint("PRIVATE_KEY");

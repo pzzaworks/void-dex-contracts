@@ -65,6 +65,7 @@ contract OneInchAdapter is IDexAdapter, Ownable {
     error SwapFailed();
     error InsufficientOutput();
     error UnsupportedPair();
+    error QuoteUnsupported();
 
     constructor(address _router) Ownable(msg.sender) {
         if (_router == address(0)) revert InvalidRouter();
@@ -107,15 +108,10 @@ contract OneInchAdapter is IDexAdapter, Ownable {
     }
 
     /// @inheritdoc IDexAdapter
-    function getQuote(
-        address tokenIn,
-        address tokenOut,
-        uint256 amountIn
-    ) external override returns (uint256 amountOut, bytes memory extraData) {
-        // Note: 1inch quotes are fetched off-chain via their API
-        // This is a placeholder - actual implementation would use oracle or off-chain data
-        // Return 0 to indicate quote should be fetched from 1inch API
-        return (0, "");
+    /// @dev 1inch has no on-chain quoter: quotes and swap calldata come from the off-chain 1inch API.
+    ///      Reverting keeps VoidDexRouter's best-route search from picking this adapter on a made-up amount.
+    function getQuote(address, address, uint256) external pure override returns (uint256, bytes memory) {
+        revert QuoteUnsupported();
     }
 
     /// @inheritdoc IDexAdapter

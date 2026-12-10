@@ -94,6 +94,7 @@ contract UniswapV4Adapter is IDexAdapter, Ownable {
     error SwapFailed();
     error InsufficientOutput();
     error UnsupportedPair();
+    error QuoteUnsupported();
 
     constructor(address _poolManager, address _router) Ownable(msg.sender) {
         if (_poolManager == address(0)) revert InvalidPoolManager();
@@ -151,27 +152,11 @@ contract UniswapV4Adapter is IDexAdapter, Ownable {
     }
 
     /// @inheritdoc IDexAdapter
-    function getQuote(
-        address tokenIn,
-        address tokenOut,
-        uint256 amountIn
-    ) external view override returns (uint256 amountOut, bytes memory extraData) {
-        if (address(poolManager) == address(0)) return (0, "");
-
-        // Try to find a registered pool
-        (PoolKey memory key, bool zeroForOne) = findPoolKey(tokenIn, tokenOut);
-
-        bytes32 poolKeyHash = getPoolKeyHash(key);
-        if (Currency.unwrap(poolKeys[poolKeyHash].currency0) == address(0)) {
-            return (0, "");
-        }
-
-        // V4 doesn't have a simple quote function due to flash accounting
-        // This is a simplified estimation - in production, use off-chain simulation
-        // or implement a quoter contract
-        amountOut = amountIn; // Placeholder
-
-        extraData = abi.encode(key, zeroForOne);
+    /// @dev On-chain quoting is not supported: quote off-chain (for example the Uniswap V4 Quoter
+    ///      via eth_call) and pass abi.encode(PoolKey, zeroForOne) as extraData to swap.
+    ///      Reverting keeps VoidDexRouter's best-route search from picking this adapter on a made-up amount.
+    function getQuote(address, address, uint256) external pure override returns (uint256, bytes memory) {
+        revert QuoteUnsupported();
     }
 
     /// @inheritdoc IDexAdapter
@@ -204,23 +189,7 @@ contract UniswapV4Adapter is IDexAdapter, Ownable {
         int24 tickSpacing,
         address hooks
     ) external onlyOwner {
-        // Ensure currency0 < currency1
-        if (currency0 >= currency1) {
-            (currency0, currency1) = (currency1, currency0);
-        }
-
-        PoolKey memory key = PoolKey({
-            currency0: Currency.wrap(currency0),
-            currency1: Currency.wrap(currency1),
-            fee: fee,
-            tickSpacing: tickSpacing,
-            hooks: hooks
-        });
-
-        bytes32 poolKeyHash = getPoolKeyHash(key);
-        poolKeys[poolKeyHash] = key;
-
-        emit PoolRegistered(poolKeyHash, currency0, currency1, fee);
+        _registerPool(currency0, currency1, fee, tickSpacing, hooks);
     }
 
     /// @notice Batch register pools
@@ -237,7 +206,7 @@ contract UniswapV4Adapter is IDexAdapter, Ownable {
         require(currency0s.length == hooksAddrs.length, "Length mismatch");
 
         for (uint256 i = 0; i < currency0s.length; i++) {
-            this.registerPool(
+            _registerPool(
                 currency0s[i],
                 currency1s[i],
                 fees[i],
@@ -282,6 +251,34 @@ contract UniswapV4Adapter is IDexAdapter, Ownable {
     }
 
     // ============ Internal Functions ============
+
+    /// @notice Store a pool key, shared by registerPool and batchRegisterPools
+    /// @dev Internal so batch registration keeps the owner as msg.sender
+    function _registerPool(
+        address currency0,
+        address currency1,
+        uint24 fee,
+        int24 tickSpacing,
+        address hooks
+    ) internal {
+        // Ensure currency0 < currency1
+        if (currency0 >= currency1) {
+            (currency0, currency1) = (currency1, currency0);
+        }
+
+        PoolKey memory key = PoolKey({
+            currency0: Currency.wrap(currency0),
+            currency1: Currency.wrap(currency1),
+            fee: fee,
+            tickSpacing: tickSpacing,
+            hooks: hooks
+        });
+
+        bytes32 poolKeyHash = getPoolKeyHash(key);
+        poolKeys[poolKeyHash] = key;
+
+        emit PoolRegistered(poolKeyHash, currency0, currency1, fee);
+    }
 
     /// @notice Get pool key hash for storage lookup
     function getPoolKeyHash(PoolKey memory key) internal pure returns (bytes32) {
