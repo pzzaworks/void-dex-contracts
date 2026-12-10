@@ -5,7 +5,6 @@ import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import { ISwapRouter, IQuoterV2 } from "../../src/adapters/UniswapV3Adapter.sol";
 import { IBalancerVault } from "../../src/adapters/BalancerAdapter.sol";
-import { IV4Router, Currency } from "../../src/adapters/UniswapV4Adapter.sol";
 import { IAggregationRouterV6 } from "../../src/adapters/OneInchAdapter.sol";
 
 /// @title MockVenue
@@ -233,35 +232,6 @@ contract MockCurvePool is MockVenue {
     function get_dy(int128, int128, uint256 dx) external view returns (uint256) {
         require(!revertOnQuote, "get_dy failed");
         return _quote(dx);
-    }
-}
-
-/// @title MockV4Router
-/// @notice Mimics a Uniswap V4 router exact-input single swap that pays the caller
-contract MockV4Router is MockVenue {
-    using SafeERC20 for IERC20;
-
-    bool public lastZeroForOne;
-    uint24 public lastFee;
-    uint256 public lastAmountOutMinimum;
-
-    function swapExactInputSingle(IV4Router.ExactInputSingleParams calldata params)
-        external
-        payable
-        returns (uint256 amountOut)
-    {
-        lastZeroForOne = params.zeroForOne;
-        lastFee = params.poolKey.fee;
-        lastAmountOutMinimum = params.amountOutMinimum;
-
-        address currency0 = Currency.unwrap(params.poolKey.currency0);
-        address currency1 = Currency.unwrap(params.poolKey.currency1);
-        (address tokenIn, address tokenOut) = params.zeroForOne ? (currency0, currency1) : (currency1, currency0);
-
-        IERC20(tokenIn).safeTransferFrom(msg.sender, address(this), params.amountIn);
-        amountOut = _quote(params.amountIn);
-        require(!enforceMinOut || amountOut >= params.amountOutMinimum, "V4TooLittleReceived");
-        IERC20(tokenOut).safeTransfer(msg.sender, amountOut);
     }
 }
 

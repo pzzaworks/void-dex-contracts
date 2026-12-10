@@ -69,6 +69,8 @@ Deployed 2026-01-02 with `script/UpgradeAll.s.sol`. These are the addresses the 
 | Sepolia | 11155111 | VoidDexRouter | [`0x5A175fFF5B27a1f98b29c6EbB0f1Aac0181fF456`](https://sepolia.etherscan.io/address/0x5A175fFF5B27a1f98b29c6EbB0f1Aac0181fF456) |
 | Sepolia | 11155111 | UniswapV3Adapter (`uniswap_v3`) | [`0x46d768aA13A86d746611676035287a0E1a0e15e8`](https://sepolia.etherscan.io/address/0x46d768aA13A86d746611676035287a0E1a0e15e8) |
 
+The deployed router predates the `deadline` parameter on the swap functions and the Universal Router based V4 adapter in `main`. Until it is redeployed, the app must keep calling it with the old signature.
+
 The router was deployed with WETH `0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14`, and the adapter points at Uniswap V3 SwapRouter `0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E` and QuoterV2 `0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3` (`script/UpgradeAll.s.sol`).
 
 ### Superseded (Sepolia)

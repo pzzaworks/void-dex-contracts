@@ -26,7 +26,8 @@ interface IVoidDexRouter {
         address tokenOut,
         uint256 amountIn,
         uint256 minTotalAmountOut,
-        RouteStep[] calldata routes
+        RouteStep[] calldata routes,
+        uint256 deadline
     ) external payable returns (uint256 totalAmountOut);
 
     function swap(
@@ -35,7 +36,8 @@ interface IVoidDexRouter {
         uint256 amountIn,
         uint256 minAmountOut,
         bytes32 dexId,
-        bytes calldata dexData
+        bytes calldata dexData,
+        uint256 deadline
     ) external payable returns (uint256 amountOut);
 }
 
@@ -49,6 +51,9 @@ contract TestSwap is Script {
     address constant DAI = 0xFF34B3d4Aee8ddCd6F9AFFFB6Fe49bD371b8a357;  // Aave DAI on Sepolia
 
     bytes32 constant UNISWAP_V3_ID = keccak256("uniswap_v3");
+
+    // Swaps must execute within this window (matches the app default of 20 minutes)
+    uint256 constant DEADLINE_WINDOW = 20 minutes;
 
     function run() external {
         uint256 deployerPrivateKey = vm.envUint("PRIVATE_KEY");
@@ -100,7 +105,8 @@ contract TestSwap is Script {
             amountIn,
             0,          // minAmountOut (0 for testing)
             UNISWAP_V3_ID,
-            dexData
+            dexData,
+            block.timestamp + DEADLINE_WINDOW
         ) returns (uint256 amountOut) {
             console.log("Swap successful! Got USDC:", amountOut);
 
@@ -142,7 +148,8 @@ contract TestSwap is Script {
             USDC,       // tokenOut
             amountIn,
             0,          // minTotalAmountOut
-            routes
+            routes,
+            block.timestamp + DEADLINE_WINDOW
         ) returns (uint256 totalAmountOut) {
             console.log("Multi-route swap successful! Got USDC:", totalAmountOut);
 
@@ -202,7 +209,8 @@ contract TestSwap is Script {
             USDC,  // tokenOut
             amountIn,
             0,
-            routes
+            routes,
+            block.timestamp + DEADLINE_WINDOW
         ) returns (uint256 totalAmountOut) {
             console.log("WETH swap successful! Got USDC:", totalAmountOut);
 
@@ -243,7 +251,8 @@ contract TestSwap is Script {
             USDC,   // tokenOut
             0.001 ether,  // amountIn
             0,      // minTotalAmountOut
-            routes
+            routes,
+            block.timestamp + DEADLINE_WINDOW
         );
 
         console.log("Swap calldata:");

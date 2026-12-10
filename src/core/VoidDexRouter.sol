@@ -136,6 +136,17 @@ contract VoidDexRouter is AccessControl, Pausable, ReentrancyGuard {
     error TransferFailed();
     error NoDexAdapters();
     error NoRoutes();
+    error DeadlineExpired();
+
+    // ============ Modifiers ============
+
+    /// @notice Reject swaps submitted after the caller's deadline
+    /// @dev Checked once here; adapters run in the same transaction, so their own venue deadlines
+    ///      (block.timestamp based) cannot be stricter than this one
+    modifier checkDeadline(uint256 deadline) {
+        if (block.timestamp > deadline) revert DeadlineExpired();
+        _;
+    }
 
     // ============ Constructor ============
 
@@ -158,14 +169,16 @@ contract VoidDexRouter is AccessControl, Pausable, ReentrancyGuard {
     /// @param amountIn Total input amount
     /// @param minTotalAmountOut Minimum total output (slippage protection)
     /// @param routes Array of route steps (splits)
+    /// @param deadline Latest block timestamp at which the swap may execute
     /// @return totalAmountOut Total output amount received
     function swapMultiRoute(
         address tokenIn,
         address tokenOut,
         uint256 amountIn,
         uint256 minTotalAmountOut,
-        RouteStep[] calldata routes
-    ) external payable nonReentrant whenNotPaused returns (uint256 totalAmountOut) {
+        RouteStep[] calldata routes,
+        uint256 deadline
+    ) external payable checkDeadline(deadline) nonReentrant whenNotPaused returns (uint256 totalAmountOut) {
         if (amountIn == 0) revert InvalidAmount();
         if (routes.length == 0) revert NoRoutes();
 
@@ -224,6 +237,7 @@ contract VoidDexRouter is AccessControl, Pausable, ReentrancyGuard {
     /// @param minAmountOut Minimum output
     /// @param dexId DEX adapter ID
     /// @param dexData DEX-specific data
+    /// @param deadline Latest block timestamp at which the swap may execute
     /// @return amountOut Output amount
     function swap(
         address tokenIn,
@@ -231,8 +245,9 @@ contract VoidDexRouter is AccessControl, Pausable, ReentrancyGuard {
         uint256 amountIn,
         uint256 minAmountOut,
         bytes32 dexId,
-        bytes calldata dexData
-    ) external payable nonReentrant whenNotPaused returns (uint256 amountOut) {
+        bytes calldata dexData,
+        uint256 deadline
+    ) external payable checkDeadline(deadline) nonReentrant whenNotPaused returns (uint256 amountOut) {
         if (amountIn == 0) revert InvalidAmount();
 
         bytes32 operationId = _generateOperationId();
@@ -289,13 +304,15 @@ contract VoidDexRouter is AccessControl, Pausable, ReentrancyGuard {
     /// @param tokenOut Output token
     /// @param amountIn Input amount
     /// @param minAmountOut Minimum output
+    /// @param deadline Latest block timestamp at which the swap may execute
     /// @return amountOut Output amount
     function swapExactInput(
         address tokenIn,
         address tokenOut,
         uint256 amountIn,
-        uint256 minAmountOut
-    ) external payable nonReentrant whenNotPaused returns (uint256 amountOut) {
+        uint256 minAmountOut,
+        uint256 deadline
+    ) external payable checkDeadline(deadline) nonReentrant whenNotPaused returns (uint256 amountOut) {
         if (amountIn == 0) revert InvalidAmount();
 
         // Find best route
@@ -356,13 +373,15 @@ contract VoidDexRouter is AccessControl, Pausable, ReentrancyGuard {
     /// @param amountIn Initial input amount
     /// @param minFinalAmountOut Minimum final output (slippage protection)
     /// @param steps Array of sequential hop steps
+    /// @param deadline Latest block timestamp at which the swap may execute
     /// @return finalAmountOut Final output amount
     function swapSequential(
         address tokenIn,
         uint256 amountIn,
         uint256 minFinalAmountOut,
-        SequentialStep[] calldata steps
-    ) external payable nonReentrant whenNotPaused returns (uint256 finalAmountOut) {
+        SequentialStep[] calldata steps,
+        uint256 deadline
+    ) external payable checkDeadline(deadline) nonReentrant whenNotPaused returns (uint256 finalAmountOut) {
         if (amountIn == 0) revert InvalidAmount();
         if (steps.length == 0) revert NoRoutes();
 

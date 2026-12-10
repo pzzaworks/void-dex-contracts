@@ -58,7 +58,7 @@ contract RouterUniswapV3IntegrationTest is Test {
 
         vm.prank(user);
         uint256 amountOut = router.swap{ value: AMOUNT_IN }(
-            address(0), address(usdc), AMOUNT_IN, expectedOut, UNISWAP_V3_ID, dexData
+            address(0), address(usdc), AMOUNT_IN, expectedOut, UNISWAP_V3_ID, dexData, _deadline()
         );
 
         assertEq(amountOut, expectedOut);
@@ -77,7 +77,13 @@ contract RouterUniswapV3IntegrationTest is Test {
         vm.startPrank(user);
         usdc.approve(address(router), usdcIn);
         uint256 amountOut = router.swap(
-            address(usdc), address(0), usdcIn, 0, UNISWAP_V3_ID, abi.encode(false, abi.encode(uint24(3000)))
+            address(usdc),
+            address(0),
+            usdcIn,
+            0,
+            UNISWAP_V3_ID,
+            abi.encode(false, abi.encode(uint24(3000))),
+            _deadline()
         );
         vm.stopPrank();
 
@@ -90,7 +96,8 @@ contract RouterUniswapV3IntegrationTest is Test {
 
     function test_SwapExactInput_UsesBestFeeTierFromQuoter() public {
         vm.prank(user);
-        uint256 amountOut = router.swapExactInput{ value: AMOUNT_IN }(address(0), address(usdc), AMOUNT_IN, 0);
+        uint256 amountOut =
+            router.swapExactInput{ value: AMOUNT_IN }(address(0), address(usdc), AMOUNT_IN, 0, _deadline());
 
         assertEq(uniRouter.lastFee(), 500);
         assertEq(amountOut, ((AMOUNT_IN - FEE) * 3000e6) / 1e18);
@@ -103,7 +110,13 @@ contract RouterUniswapV3IntegrationTest is Test {
 
         vm.expectRevert(bytes("Too little received"));
         vm.prank(user);
-        router.swap{ value: AMOUNT_IN }(address(0), address(usdc), AMOUNT_IN, tooHigh, UNISWAP_V3_ID, dexData);
+        router.swap{ value: AMOUNT_IN }(
+            address(0), address(usdc), AMOUNT_IN, tooHigh, UNISWAP_V3_ID, dexData, _deadline()
+        );
+    }
+
+    function _deadline() internal view returns (uint256) {
+        return block.timestamp + 20 minutes;
     }
 
     function _assertNothingStuck() internal view {

@@ -323,7 +323,8 @@ contract VoidDexRouterTest is Test {
         );
 
         vm.prank(user);
-        uint256 amountOut = router.swap(address(tokenA), address(tokenB), AMOUNT_IN, expectedOut, DEX_A, hex"beef");
+        uint256 amountOut =
+            router.swap(address(tokenA), address(tokenB), AMOUNT_IN, expectedOut, DEX_A, hex"beef", _deadline());
 
         assertEq(amountOut, expectedOut);
         assertEq(tokenB.balanceOf(user), expectedOut);
@@ -339,7 +340,7 @@ contract VoidDexRouterTest is Test {
         router.setFeeExemption(user, true);
 
         vm.prank(user);
-        uint256 amountOut = router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "");
+        uint256 amountOut = router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", _deadline());
 
         assertEq(amountOut, AMOUNT_IN * 2);
         assertEq(tokenA.balanceOf(feeRecipient), 0);
@@ -351,7 +352,7 @@ contract VoidDexRouterTest is Test {
         router.setFeeConfig(0, feeRecipient);
 
         vm.prank(user);
-        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "");
+        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", _deadline());
 
         assertEq(tokenA.balanceOf(feeRecipient), 0);
         assertEq(adapterA.lastAmountIn(), AMOUNT_IN);
@@ -362,7 +363,7 @@ contract VoidDexRouterTest is Test {
         router.setFeeConfig(5, address(0));
 
         vm.prank(user);
-        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "");
+        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", _deadline());
 
         assertEq(adapterA.lastAmountIn(), AMOUNT_AFTER_FEE);
         assertEq(tokenA.balanceOf(address(router)), DEFAULT_FEE);
@@ -372,7 +373,8 @@ contract VoidDexRouterTest is Test {
         uint256 userEthBefore = user.balance;
 
         vm.prank(user);
-        uint256 amountOut = router.swap{ value: AMOUNT_IN }(address(0), address(tokenB), AMOUNT_IN, 0, DEX_A, "");
+        uint256 amountOut =
+            router.swap{ value: AMOUNT_IN }(address(0), address(tokenB), AMOUNT_IN, 0, DEX_A, "", _deadline());
 
         assertEq(amountOut, AMOUNT_AFTER_FEE * 2);
         assertEq(user.balance, userEthBefore - AMOUNT_IN);
@@ -387,7 +389,7 @@ contract VoidDexRouterTest is Test {
         uint256 userEthBefore = user.balance;
 
         vm.prank(user);
-        uint256 amountOut = router.swap(address(tokenA), address(0), AMOUNT_IN, 0, DEX_A, "");
+        uint256 amountOut = router.swap(address(tokenA), address(0), AMOUNT_IN, 0, DEX_A, "", _deadline());
 
         assertEq(amountOut, AMOUNT_AFTER_FEE);
         assertEq(adapterA.lastTokenOut(), address(weth));
@@ -399,19 +401,19 @@ contract VoidDexRouterTest is Test {
     function test_RevertWhen_SwapEthWithInsufficientValue() public {
         vm.expectRevert(VoidDexRouter.InsufficientValue.selector);
         vm.prank(user);
-        router.swap{ value: AMOUNT_IN - 1 }(address(0), address(tokenB), AMOUNT_IN, 0, DEX_A, "");
+        router.swap{ value: AMOUNT_IN - 1 }(address(0), address(tokenB), AMOUNT_IN, 0, DEX_A, "", _deadline());
     }
 
     function test_RevertWhen_SwapZeroAmount() public {
         vm.expectRevert(VoidDexRouter.InvalidAmount.selector);
         vm.prank(user);
-        router.swap(address(tokenA), address(tokenB), 0, 0, DEX_A, "");
+        router.swap(address(tokenA), address(tokenB), 0, 0, DEX_A, "", _deadline());
     }
 
     function test_RevertWhen_SwapUnknownDex() public {
         vm.expectRevert(VoidDexRouter.InvalidAdapter.selector);
         vm.prank(user);
-        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_UNKNOWN, "");
+        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_UNKNOWN, "", _deadline());
     }
 
     function test_RevertWhen_SwapOutputBelowMinimum() public {
@@ -420,7 +422,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InsufficientOutput.selector);
         vm.prank(user);
-        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, AMOUNT_AFTER_FEE * 2 + 1, DEX_A, "");
+        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, AMOUNT_AFTER_FEE * 2 + 1, DEX_A, "", _deadline());
     }
 
     function test_RevertWhen_SwapWhilePaused() public {
@@ -429,7 +431,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(Pausable.EnforcedPause.selector);
         vm.prank(user);
-        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "");
+        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", _deadline());
     }
 
     function test_Swap_WorksAgainAfterUnpause() public {
@@ -439,17 +441,21 @@ contract VoidDexRouterTest is Test {
         vm.stopPrank();
 
         vm.prank(user);
-        assertEq(router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, ""), AMOUNT_AFTER_FEE * 2);
+        assertEq(
+            router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", _deadline()), AMOUNT_AFTER_FEE * 2
+        );
     }
 
     function test_RevertWhen_AdapterReentersRouter() public {
         adapterA.setReenterCalldata(
-            abi.encodeCall(VoidDexRouter.swap, (address(tokenA), address(tokenB), 1e18, 0, DEX_A, bytes("")))
+            abi.encodeCall(
+                VoidDexRouter.swap, (address(tokenA), address(tokenB), 1e18, 0, DEX_A, bytes(""), _deadline())
+            )
         );
 
         vm.expectRevert(ReentrancyGuard.ReentrancyGuardReentrantCall.selector);
         vm.prank(user);
-        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "");
+        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", _deadline());
     }
 
     function testFuzz_Swap_ConservesValue(uint256 amountIn, uint256 feeBps) public {
@@ -461,12 +467,91 @@ contract VoidDexRouterTest is Test {
         uint256 fee = (amountIn * feeBps) / 10000;
 
         vm.prank(user);
-        uint256 amountOut = router.swap(address(tokenA), address(tokenB), amountIn, 0, DEX_A, "");
+        uint256 amountOut = router.swap(address(tokenA), address(tokenB), amountIn, 0, DEX_A, "", _deadline());
 
         assertEq(tokenA.balanceOf(feeRecipient), fee);
         assertEq(adapterA.lastAmountIn(), amountIn - fee);
         assertEq(amountOut, (amountIn - fee) * 2);
         _assertRouterHoldsNothing();
+    }
+
+    // ============ Deadline ============
+
+    function test_RevertWhen_SwapDeadlineExpired() public {
+        vm.warp(1_000_000);
+
+        vm.expectRevert(VoidDexRouter.DeadlineExpired.selector);
+        vm.prank(user);
+        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", block.timestamp - 1);
+    }
+
+    function test_Swap_DeadlineAtExactBoundarySucceeds() public {
+        vm.warp(1_000_000);
+
+        vm.prank(user);
+        uint256 amountOut = router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", block.timestamp);
+        assertEq(amountOut, AMOUNT_AFTER_FEE * 2);
+    }
+
+    function test_Swap_FutureDeadlineSucceeds() public {
+        // Literal timestamps: with via_ir, a deadline derived from block.timestamp can be re-read after vm.warp
+        uint256 deadline = 1_000_000 + 20 minutes;
+
+        // Still valid one second before the deadline, and exactly at it
+        vm.warp(deadline - 1);
+        vm.prank(user);
+        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", deadline);
+
+        vm.warp(deadline);
+        vm.prank(user);
+        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", deadline);
+
+        vm.warp(deadline + 1);
+        vm.expectRevert(VoidDexRouter.DeadlineExpired.selector);
+        vm.prank(user);
+        router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", deadline);
+    }
+
+    function test_RevertWhen_MultiRouteDeadlineExpired() public {
+        vm.warp(1_000_000);
+        VoidDexRouter.RouteStep[] memory routes = new VoidDexRouter.RouteStep[](1);
+        routes[0] = _route(DEX_A, 10000, 0);
+
+        vm.expectRevert(VoidDexRouter.DeadlineExpired.selector);
+        vm.prank(user);
+        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes, block.timestamp - 1);
+    }
+
+    function test_RevertWhen_SequentialDeadlineExpired() public {
+        vm.warp(1_000_000);
+        VoidDexRouter.SequentialStep[] memory steps = new VoidDexRouter.SequentialStep[](1);
+        steps[0] = _hop(DEX_A, address(tokenB), 0);
+
+        vm.expectRevert(VoidDexRouter.DeadlineExpired.selector);
+        vm.prank(user);
+        router.swapSequential(address(tokenA), AMOUNT_IN, 0, steps, block.timestamp - 1);
+    }
+
+    function test_RevertWhen_SwapExactInputDeadlineExpired() public {
+        vm.warp(1_000_000);
+
+        vm.expectRevert(VoidDexRouter.DeadlineExpired.selector);
+        vm.prank(user);
+        router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, 0, block.timestamp - 1);
+    }
+
+    function test_DeadlineCheckedBeforeAnyTransfer() public {
+        vm.warp(1_000_000);
+        uint256 balanceBefore = tokenA.balanceOf(user);
+
+        vm.prank(user);
+        try router.swap(address(tokenA), address(tokenB), AMOUNT_IN, 0, DEX_A, "", 0) {
+            fail();
+        } catch (bytes memory reason) {
+            assertEq(bytes4(reason), VoidDexRouter.DeadlineExpired.selector);
+        }
+        assertEq(tokenA.balanceOf(user), balanceBefore);
+        assertEq(adapterA.swapCount(), 0);
     }
 
     // ============ swapMultiRoute (split routing) ============
@@ -484,7 +569,8 @@ contract VoidDexRouterTest is Test {
         emit MultiRouteSwapExecuted(bytes32(0), user, address(tokenA), address(tokenB), AMOUNT_IN, expectedOut, 2);
 
         vm.prank(user);
-        uint256 totalOut = router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, expectedOut, routes);
+        uint256 totalOut =
+            router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, expectedOut, routes, _deadline());
 
         assertEq(totalOut, expectedOut);
         assertEq(adapterA.lastAmountIn(), splitA);
@@ -499,7 +585,7 @@ contract VoidDexRouterTest is Test {
         routes[1] = _route(DEX_B, 0, 0);
 
         vm.prank(user);
-        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes);
+        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes, _deadline());
 
         assertEq(adapterA.swapCount(), 1);
         assertEq(adapterB.swapCount(), 0);
@@ -517,7 +603,7 @@ contract VoidDexRouterTest is Test {
 
         uint256 amountIn = 10001;
         vm.prank(user);
-        router.swapMultiRoute(address(tokenA), address(tokenB), amountIn, 0, routes);
+        router.swapMultiRoute(address(tokenA), address(tokenB), amountIn, 0, routes, _deadline());
 
         uint256 routed = (amountIn * 3333) / 10000 * 2 + (amountIn * 3334) / 10000;
         assertEq(tokenA.balanceOf(address(router)), amountIn - routed);
@@ -530,7 +616,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InvalidPercentage.selector);
         vm.prank(user);
-        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes);
+        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes, _deadline());
     }
 
     function test_RevertWhen_MultiRoutePercentagesAboveTotal() public {
@@ -540,7 +626,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InvalidPercentage.selector);
         vm.prank(user);
-        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes);
+        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes, _deadline());
     }
 
     function test_RevertWhen_MultiRouteHasNoRoutes() public {
@@ -548,7 +634,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.NoRoutes.selector);
         vm.prank(user);
-        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes);
+        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes, _deadline());
     }
 
     function test_RevertWhen_MultiRouteZeroAmount() public {
@@ -557,7 +643,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InvalidAmount.selector);
         vm.prank(user);
-        router.swapMultiRoute(address(tokenA), address(tokenB), 0, 0, routes);
+        router.swapMultiRoute(address(tokenA), address(tokenB), 0, 0, routes, _deadline());
     }
 
     function test_RevertWhen_MultiRouteUnknownDex() public {
@@ -567,7 +653,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InvalidAdapter.selector);
         vm.prank(user);
-        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes);
+        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes, _deadline());
     }
 
     function test_RevertWhen_MultiRouteStepBelowMinimum() public {
@@ -578,7 +664,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InsufficientOutput.selector);
         vm.prank(user);
-        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes);
+        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes, _deadline());
     }
 
     function test_RevertWhen_MultiRouteTotalBelowMinimum() public {
@@ -587,7 +673,9 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InsufficientOutput.selector);
         vm.prank(user);
-        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, AMOUNT_AFTER_FEE * 2 + 1, routes);
+        router.swapMultiRoute(
+            address(tokenA), address(tokenB), AMOUNT_IN, AMOUNT_AFTER_FEE * 2 + 1, routes, _deadline()
+        );
     }
 
     function test_RevertWhen_MultiRouteWhilePaused() public {
@@ -598,7 +686,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(Pausable.EnforcedPause.selector);
         vm.prank(user);
-        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes);
+        router.swapMultiRoute(address(tokenA), address(tokenB), AMOUNT_IN, 0, routes, _deadline());
     }
 
     // ============ swapSequential (multi-hop) ============
@@ -614,7 +702,7 @@ contract VoidDexRouterTest is Test {
         emit SequentialSwapExecuted(bytes32(0), user, address(tokenA), address(tokenC), AMOUNT_IN, expectedOut, 2);
 
         vm.prank(user);
-        uint256 finalOut = router.swapSequential(address(tokenA), AMOUNT_IN, expectedOut, steps);
+        uint256 finalOut = router.swapSequential(address(tokenA), AMOUNT_IN, expectedOut, steps, _deadline());
 
         assertEq(finalOut, expectedOut);
         assertEq(adapterB.lastTokenIn(), address(tokenB));
@@ -629,7 +717,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.NoRoutes.selector);
         vm.prank(user);
-        router.swapSequential(address(tokenA), AMOUNT_IN, 0, steps);
+        router.swapSequential(address(tokenA), AMOUNT_IN, 0, steps, _deadline());
     }
 
     function test_RevertWhen_SequentialZeroAmount() public {
@@ -638,7 +726,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InvalidAmount.selector);
         vm.prank(user);
-        router.swapSequential(address(tokenA), 0, 0, steps);
+        router.swapSequential(address(tokenA), 0, 0, steps, _deadline());
     }
 
     function test_RevertWhen_SequentialUnknownDex() public {
@@ -648,7 +736,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InvalidAdapter.selector);
         vm.prank(user);
-        router.swapSequential(address(tokenA), AMOUNT_IN, 0, steps);
+        router.swapSequential(address(tokenA), AMOUNT_IN, 0, steps, _deadline());
     }
 
     function test_RevertWhen_SequentialHopBelowMinimum() public {
@@ -659,7 +747,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InsufficientOutput.selector);
         vm.prank(user);
-        router.swapSequential(address(tokenA), AMOUNT_IN, 0, steps);
+        router.swapSequential(address(tokenA), AMOUNT_IN, 0, steps, _deadline());
     }
 
     function test_RevertWhen_SequentialFinalBelowMinimum() public {
@@ -669,7 +757,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InsufficientOutput.selector);
         vm.prank(user);
-        router.swapSequential(address(tokenA), AMOUNT_IN, AMOUNT_AFTER_FEE * 6 + 1, steps);
+        router.swapSequential(address(tokenA), AMOUNT_IN, AMOUNT_AFTER_FEE * 6 + 1, steps, _deadline());
     }
 
     // ============ swapExactInput (on-chain best route) ============
@@ -681,7 +769,7 @@ contract VoidDexRouterTest is Test {
         );
 
         vm.prank(user);
-        uint256 amountOut = router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, 0);
+        uint256 amountOut = router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, 0, _deadline());
 
         assertEq(amountOut, AMOUNT_AFTER_FEE * 3);
         assertEq(adapterA.swapCount(), 0);
@@ -694,7 +782,7 @@ contract VoidDexRouterTest is Test {
         adapterB.setRevertOnQuote(true);
 
         vm.prank(user);
-        router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, 0);
+        router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, 0, _deadline());
 
         assertEq(adapterA.swapCount(), 1);
         assertEq(adapterB.swapCount(), 0);
@@ -704,7 +792,7 @@ contract VoidDexRouterTest is Test {
         // Best quote is on the gross amount: 1000e18 * 3
         vm.expectRevert(VoidDexRouter.InsufficientOutput.selector);
         vm.prank(user);
-        router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, AMOUNT_IN * 3 + 1);
+        router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, AMOUNT_IN * 3 + 1, _deadline());
     }
 
     function test_RevertWhen_SwapExactInputFilledBelowMinimum() public {
@@ -713,7 +801,7 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.InsufficientOutput.selector);
         vm.prank(user);
-        router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, AMOUNT_IN * 3);
+        router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, AMOUNT_IN * 3, _deadline());
     }
 
     function test_RevertWhen_SwapExactInputHasNoUsableAdapter() public {
@@ -722,13 +810,13 @@ contract VoidDexRouterTest is Test {
 
         vm.expectRevert(VoidDexRouter.NoDexAdapters.selector);
         vm.prank(user);
-        router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, 0);
+        router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, 0, _deadline());
     }
 
     function test_RevertWhen_SwapExactInputZeroAmount() public {
         vm.expectRevert(VoidDexRouter.InvalidAmount.selector);
         vm.prank(user);
-        router.swapExactInput(address(tokenA), address(tokenB), 0, 0);
+        router.swapExactInput(address(tokenA), address(tokenB), 0, 0, _deadline());
     }
 
     // ============ Quotes and Pair Support ============
@@ -767,7 +855,7 @@ contract VoidDexRouterTest is Test {
         assertEq(quotes[3].dexAdapter, address(0), "V4 quote must be empty");
 
         vm.prank(user);
-        uint256 amountOut = router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, 0);
+        uint256 amountOut = router.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, 0, _deadline());
         assertEq(amountOut, (AMOUNT_AFTER_FEE * 0.9e18) / 1e18);
         assertEq(adapterB.swapCount(), 1);
         assertEq(tokenA.balanceOf(address(oneInch)), 0);
@@ -785,7 +873,7 @@ contract VoidDexRouterTest is Test {
         vm.startPrank(user);
         tokenA.approve(address(quoteless), AMOUNT_IN);
         vm.expectRevert(VoidDexRouter.NoDexAdapters.selector);
-        quoteless.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, 0);
+        quoteless.swapExactInput(address(tokenA), address(tokenB), AMOUNT_IN, 0, _deadline());
         vm.stopPrank();
     }
 
@@ -835,6 +923,11 @@ contract VoidDexRouterTest is Test {
     }
 
     // ============ Helpers ============
+
+    /// @dev A deadline comfortably in the future, like the app default (now + 20 minutes)
+    function _deadline() internal view returns (uint256) {
+        return block.timestamp + 20 minutes;
+    }
 
     function _route(bytes32 dexId, uint256 percentage, uint256 minAmountOut)
         internal
