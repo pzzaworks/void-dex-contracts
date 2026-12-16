@@ -148,7 +148,7 @@ Contributions are welcome. For larger changes, open an issue or a discussion fir
 
 ## Security
 
-These contracts have not been audited and are deployed on a testnet only. Do not use them with real funds. Please do not report security issues in public issues or discussions; contact the maintainers privately through the [pzzaworks GitHub profile](https://github.com/pzzaworks) instead.
+These contracts have not been audited and are deployed on a testnet only. Do not use them with real funds. Please do not report security issues in public issues or discussions. Report them privately through [GitHub private vulnerability reporting](https://github.com/pzzaworks/void-dex-contracts/security/advisories/new) instead.
 
 ## License
 
